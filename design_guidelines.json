@@ -1,0 +1,128 @@
+{
+  "brand_identity": {
+    "name": "RayCollab",
+    "tagline": "Connect. Create. Amplify.",
+    "concept": "AI-first global creator & influencer marketing marketplace bridging Brands, Creators, Agencies, and Admins with location intelligence and multi-agent AI assistants.",
+    "theme": "Modern, premium UI/UX with Deep Navy (#070D1E, #0F172A), Slate Blue (#1E293B), Crisp Pure White (#FFFFFF), Electric Blue (#2563EB, #3B82F6, #60A5FA), and Cyber Cyan (#06B6D4) accents."
+  },
+  "typography": {
+    "headings": {
+      "font_family": "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif",
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1]",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "h3": "text-xl sm:text-2xl font-semibold tracking-normal",
+      "h4": "text-lg sm:text-xl font-medium"
+    },
+    "body": {
+      "font_family": "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
+      "size": "text-sm sm:text-base leading-relaxed text-slate-300 dark:text-slate-300 light:text-slate-600",
+      "small": "text-xs font-medium text-slate-400"
+    },
+    "mono": {
+      "font_family": "'JetBrains Mono', 'Fira Code', monospace",
+      "usage": "AI Match score percentages, location coordinates, currency values, contract IDs, audit log timestamps"
+    }
+  },
+  "colors": {
+    "theme_mode": "Dark mode primary with crisp high-contrast cards, dual light-mode option for agency reports",
+    "palette": {
+      "bg_dark": "#070D1E",
+      "bg_card_dark": "#0F172A",
+      "bg_card_hover": "#1E293B",
+      "border_dark": "rgba(255, 255, 255, 0.08)",
+      "border_glow": "rgba(37, 99, 235, 0.3)",
+      "text_main": "#F8FAFC",
+      "text_muted": "#94A3B8",
+      "electric_blue_primary": "#2563EB",
+      "electric_blue_bright": "#3B82F6",
+      "electric_blue_glow": "#60A5FA",
+      "cyan_accent": "#06B6D4",
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "danger": "#EF4444",
+      "badge_verified": "#0284C7"
+    },
+    "surface_strategy": {
+      "cards": "Glassmorphism with backdrop-blur-md, 1px subtle white/slate border, hover lift transition and blue border glow",
+      "navigation": "Sticky glass header backdrop-blur-xl bg-[#070D1E]/80 border-b border-white/10 z-50",
+      "badges": "Pill-shaped badges with soft tinted background and glowing icon bullet for Verified status and AI match score"
+    }
+  },
+  "layout_and_spacing": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "bento_grid": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-6 md:gap-8",
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-4 md:gap-6",
+    "padding_philosophy": "Generous spacing. Internal card padding minimum p-6 to p-8. Section spacing py-16 to py-24."
+  },
+  "image_urls": {
+    "hero_workspace": "https://images.unsplash.com/photo-1764664035133-0d2ca12016dd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwxfHxjb250ZW50JTIwY3JlYXRvciUyMHBvcnRyYWl0JTIwc3R1ZGlvJTIwcGhvdG9ncmFwaHklMjBtaWMlMjBjYW1lcmF8ZW58MHx8fHwxNzkxNjIyMjkwfDA&ixlib=rb-4.1.0&q=85",
+    "creator_podcaster": "https://images.unsplash.com/photo-1764664035171-270ae70841fa?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHw0fHxjb250ZW50JTIwY3JlYXRvciUyMHBvcnRyYWl0JTIwc3R1ZGlvJTIwcGhvdG9ncmFwaHklMjBtaWMlMjBjYW1lcmF8ZW58MHx8fHwxNzkxNjIyMjkwfDA&ixlib=rb-4.1.0&q=85",
+    "creator_photographer": "https://images.unsplash.com/photo-1769693316089-24a986ecdc84?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHszfHxjb250ZW50JTIwY3JlYXRvciUyMHBvcnRyYWl0JTIwc3R1ZGlvJTIwcGhvdG9ncmFwaHklMjBtaWMlMjBjYW1lcmF8ZW58MHx8fHwxNzkxNjIyMjkwfDA&ixlib=rb-4.1.0&q=85",
+    "influencer_lifestyle_1": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwxfHxmYXNoaW9uJTIwbW9kZWwlMjBwb3J0cmFpdCUyMGxpZmVzdHlsZSUyMGluZmx1ZW5jZXIlMjBwb2RjYXN0fGVufDB8fHx8MTc5MTYyMjI5MHww&ixlib=rb-4.1.0&q=85",
+    "influencer_lifestyle_2": "https://images.unsplash.com/photo-1611042553484-d61f84d22784?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwyfHxmYXNoaW9uJTIwbW9kZWwlMjBwb3J0cmFpdCUyMGxpZmVzdHlsZSUyMGluZmx1ZW5jZXIlMjBwb2RjYXN0fGVufDB8fHx8MTc5MTYyMjI5MHww&ixlib=rb-4.1.0&q=85",
+    "influencer_lifestyle_3": "https://images.unsplash.com/photo-1536896407451-6e3dd976edd1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwzfHxmYXNoaW9uJTIwbW9kZWwlMjBwb3J0cmFpdCUyMGxpZmVzdHlsZSUyMGluZmx1ZW5jZXIlMjBwb2RjYXN0fGVufDB8fHx8MTc5MTYyMjI5MHww&ixlib=rb-4.1.0&q=85",
+    "influencer_lifestyle_4": "https://images.unsplash.com/photo-1589156191108-c762ff4b96ab?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHw0fHxmYXNoaW9uJTIwbW9kZWwlMjBwb3J0cmFpdCUyMGxpZmVzdHlsZSUyMGluZmx1ZW5jZXIlMjBwb2RjYXN0fGVufDB8fHx8MTc5MTYyMjI5MHww&ixlib=rb-4.1.0&q=85",
+    "studio_workspace": "https://images.unsplash.com/photo-1767126600705-b40408eabd3c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwyfHx0ZWNoJTIwc3RhcnR1cCUyMG9mZmljZSUyMGNyZWF0b3IlMjBzdHVkaW8lMjB3b3Jrc3BhY2V8ZW58MHx8fHwxNzkxNjIyMjk4fDA&ixlib=rb-4.1.0&q=85"
+  },
+  "key_features_and_views": {
+    "dashboards": [
+      {
+        "role": "Brand Dashboard",
+        "nav_items": ["Overview", "Discover Creators", "Campaigns", "Invitations", "Negotiations", "Collaborations", "Messages", "AI Assistant", "Settings"]
+      },
+      {
+        "role": "Creator Dashboard",
+        "nav_items": ["Overview", "Discover Brands", "My Campaigns/Proposals", "Invitations Inbox", "Negotiations", "Deliverables", "Earnings & Analytics", "AI Copilot", "Profile & Settings"]
+      },
+      {
+        "role": "Agency Dashboard",
+        "nav_items": ["Overview", "Clients (Brands)", "Roster (Creators)", "Multi-Campaign Matrix", "Team Permissions", "Reports & Analytics"]
+      },
+      {
+        "role": "Super Admin Dashboard",
+        "nav_items": ["Platform Analytics", "User Management", "Verification Queue", "Campaign Oversight", "Reviews & Ratings Moderation", "Disputes & Flags", "AI Prompt & Model Settings", "Audit Logs", "Platform Settings"]
+      }
+    ],
+    "location_discovery": {
+      "scopes": ["Same City", "Radius (25-100km)", "State", "Country", "Worldwide", "Remote"],
+      "ui": "Interactive city picker, filter pills with distance radius slider, map/grid view switcher, AI Location Match indicator"
+    },
+    "two_way_marketplace": {
+      "brand_initiated": "Brands publish campaign brief -> invite creators -> receive proposals -> negotiate -> contract -> milestones -> content delivery -> review",
+      "creator_initiated": "Creators publish campaign proposals -> invite brands -> negotiate rates -> milestone signoff"
+    },
+    "ai_capabilities": [
+      "Smart Multi-step Onboarding",
+      "Match Score with AI Reasoning Explanation",
+      "Natural Language Campaign Brief Generator",
+      "AI Proposal Writer & Pricing Assistant",
+      "In-App Chat Reply Draft / Translate / Summarize",
+      "AI Content & Risk Checker (detects contact sharing circumvention)",
+      "Platform AI Assistant Chat Window"
+    ],
+    "trust_and_compliance": {
+      "badges": ["Verified Brand", "Verified Creator", "Sponsored Campaign Label", "Featured Creator Badge"],
+      "reviews": "Mutual ratings & reviews enabled strictly after completed collaboration",
+      "anti_circumvention": "Real-time warning banner when chat detects phone/email/external link sharing"
+    }
+  },
+  "testing_attributes": {
+    "policy": "EVERY interactive element (buttons, links, form fields, tabs, filters, dialog triggers) MUST have a kebab-case data-testid attribute.",
+    "examples": [
+      "data-testid='brand-discover-creators-link'",
+      "data-testid='creator-card-verified-badge'",
+      "data-testid='location-scope-same-city-button'",
+      "data-testid='ai-brief-generator-submit-btn'",
+      "data-testid='chat-anti-circumvention-warning'",
+      "data-testid='admin-verification-approve-btn'"
+    ]
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Use modern, premium UI/UX with navy, white, and electric-blue theme. Avoid default boring gray cards.",
+    "Implement high contrast readability and backdrop blur effects on all navigation panels and floating bars.",
+    "Ensure complete responsive layout from mobile drawer sidebar to wide desktop grid.",
+    "Include explicit data-testid on every interactive button, input, tab, card, and modal element.",
+    "Keep Javascript file extension (.js / .jsx) as configured in the frontend codebase.",
+    "Ensure Phase 1 web-only constraints are clear (Pricing page shows 'Coming Soon' on paid tiers)."
+  ]
+}
