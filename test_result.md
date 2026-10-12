@@ -101,3 +101,94 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "RayCollab — AI-first creator marketplace. Phase 2: Razorpay payments (escrow-style funding + Route payouts, INR default) wired end-to-end in UI; Phase 3: installable PWA; Dark-first theme; Public AI Studio. Current task: wire Razorpay Checkout/Payout UI (works with empty keys -> graceful 'Payments open soon'), replace Phase-2 placeholder pages with real pages, full UI click-through of the deal lifecycle."
+
+backend:
+  - task: "Razorpay payments API (config, collaboration order, verify, webhook, payout-account, payouts, promotions, plans, subscriptions, admin monetization, revenue)"
+    implemented: true
+    working: "NA"
+    file: "backend/routes_payments.py, backend/payments.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Keys are EMPTY placeholders by design. Order endpoints must return 503 'Payments are awaiting provider setup'. Non-payment endpoints (packages, plans, payout-account save, admin CRUD, revenue) must work."
+
+frontend:
+  - task: "PrefsProvider mounted + public header layout + PWA manifest/sw registration"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/App.js, frontend/src/components/layout/PublicLayout.jsx, frontend/public/index.html, frontend/src/index.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Previous fork never mounted PrefsProvider -> whole app crashed (usePrefs null). Fixed. Theme toggle (data-testid=theme-toggle) should switch data-theme on <html>."
+  - task: "Collaboration payment card + PayButton (disabled state when provider not configured)"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/app/Collaborations.jsx, frontend/src/components/PayButton.jsx, frontend/src/lib/razorpay.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Brand side of an active collaboration sees payment-status-card with fund-collab-btn-disabled ('Payments open soon') while keys are empty."
+  - task: "Earnings & payouts page with payout account form"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/app/Insights.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Creator saves payout details (payout-account-form -> payout-account-save-btn) -> summary shows status 'pending' (no provider)."
+  - task: "Payments / Promotions / Featured user pages; Admin Payments/Payouts/Revenue/Promotions/Plans/Featured/Commission pages; in-app AI Studio route; public Pricing & Featured"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/app/Payments.jsx, Promotions.jsx, Featured.jsx, AIStudio.jsx, frontend/src/pages/admin/AdminMoney.jsx, AdminCatalog.jsx, frontend/src/pages/public/Info.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Replaced all Phase2Page placeholders with real pages wired to backend."
+  - task: "Deal lifecycle UI click-through (invite -> accept -> NCA -> offer -> accept -> collaboration -> submit -> approve -> review)"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/app/Discover.jsx, Invitations.jsx, Negotiations.jsx, Collaborations.jsx, components/cards.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "APIs verified in iteration_1; UI never clicked through end-to-end. User explicitly requested this."
+
+metadata:
+  created_by: "main_agent"
+  version: "2.0"
+  test_sequence: 2
+  run_ui: true
+
+test_plan:
+  current_focus:
+    - "Deal lifecycle UI click-through"
+    - "Collaboration payment card + PayButton"
+    - "Earnings & payouts page with payout account form"
+    - "Admin monetization pages"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Razorpay keys intentionally empty; all pay buttons must render disabled 'Payments open soon' (testid *-disabled). Use demo accounts from /app/memory/test_credentials.md. Do NOT run admin demo purge."

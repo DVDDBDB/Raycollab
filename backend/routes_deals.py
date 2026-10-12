@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from core import (db, new_id, now, now_iso, insert, clean, get_current_user, notify, audit, get_settings, briefs_for,
-                  NO_ID)
+                  NO_ID, USER_SAFE)
 from routes_chat import get_or_create_conversation
 
 router = APIRouter(prefix="/api", tags=["deals"])
@@ -113,7 +113,7 @@ class MilestoneIn(BaseModel):
 
 class OfferIn(BaseModel):
     amount: float = Field(gt=0, le=100_000_000)
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    currency: str = Field(default="INR", min_length=3, max_length=3)
     deliverables: List[str] = []
     milestones: List[MilestoneIn] = []
     deadline: Optional[str] = None
@@ -170,14 +170,18 @@ async def accept_offer(nid: str, oid: str, request: Request, user=Depends(get_cu
     if not (neg["nca"].get("brand") and neg["nca"].get("creator")):
         raise HTTPException(400, "Both parties must accept the RayCollab non-circumvention agreement before agreeing terms")
     settings = await get_settings()
+    brand_user = await db.users.find_one({"id": neg["brand_id"]}, USER_SAFE) or {"id": neg["brand_id"]}
+    creator_user = await db.users.find_one({"id": neg["creator_id"]}, USER_SAFE) or {"id": neg["creator_id"]}
+    from payments import resolve_commission
+    commission = await resolve_commission(brand_user, creator_user)
     milestones = offer["milestones"] or [{"title": "Final delivery", "amount": offer["amount"], "due_date": offer.get("deadline")}]
     agreement = {
         "id": new_id("agr"), "negotiation_id": nid, "campaign_id": neg["campaign_id"], "campaign_title": neg["campaign_title"],
         "brand_id": neg["brand_id"], "creator_id": neg["creator_id"], "managed_by": neg.get("managed_by"),
         "amount": offer["amount"], "currency": offer["currency"], "deliverables": offer["deliverables"],
         "milestones": milestones, "deadline": offer.get("deadline"), "notes": offer.get("notes"),
-        "commission_pct": float(settings.get("default_commission_pct", 10)),
-        "commission_rule": {"type": "global_default", "settings_version": settings.get("version", 1)},
+        "commission_pct": commission["pct"], "commission_fixed": commission["fixed"],
+        "commission_rule": {**commission["rule"], "settings_version": settings.get("version", 1)},
         "nca": neg["nca"], "offer_id": oid,
         "consent": {"offered_by": offer["by_user_id"], "offered_at": offer["created_at"],
                     "accepted_by": user["id"], "accepted_at": now_iso()},
@@ -188,7 +192,7 @@ async def accept_offer(nid: str, oid: str, request: Request, user=Depends(get_cu
         "title": neg["campaign_title"], "brand_id": neg["brand_id"], "creator_id": neg["creator_id"],
         "managed_by": neg.get("managed_by"), "managed_side": neg.get("managed_side"),
         "amount": offer["amount"], "currency": offer["currency"], "deadline": offer.get("deadline"),
-        "deliverables": offer["deliverables"], "status": "active", "payment_status": "not_configured",
+        "deliverables": offer["deliverables"], "status": "active", "payment_status": "awaiting_funding",
         "milestones": [{"id": new_id("ms"), **m, "status": "pending"} for m in milestones],
         "submissions": [], "conversation_id": neg.get("conversation_id"), "created_at": now_iso(), "completed_at": None,
     }
@@ -236,9 +240,11 @@ async def get_collaboration(cid: str, user=Depends(get_current_user)):
     campaign = await db.campaigns.find_one({"id": col["campaign_id"]}, {"_id": 0, "geo_points": 0})
     my_review = await db.reviews.find_one({"collaboration_id": cid, "reviewer_id": user["id"]}, NO_ID)
     disputes = await db.disputes.find({"collaboration_id": cid}, NO_ID).to_list(20)
+    payment = await db.payments.find_one({"collaboration_id": cid, "kind": "collaboration", "status": {"$in": ["secured", "settled"]}}, NO_ID)
+    payouts = await db.payouts.find({"collaboration_id": cid}, NO_ID).to_list(20)
     await _enrich([col])
     return clean({**col, "my_side": side, "agreement": agreement, "campaign": campaign, "my_review": my_review,
-                  "disputes": disputes})
+                  "disputes": disputes, "payment": payment, "payouts": payouts})
 
 
 class SubmissionIn(BaseModel):
@@ -294,6 +300,9 @@ async def review_submission(cid: str, sid: str, body: SubmissionReviewIn, reques
     if completed:
         sets.update(status="completed", completed_at=now_iso())
     await db.collaborations.update_one({"id": cid}, {"$set": sets})
+    if body.action == "approve":
+        from payments import release_milestone_payout
+        await release_milestone_payout({**col, **sets}, ms)
     key = "milestone_approved" if body.action == "approve" else "revision_requested"
     await notify(col["creator_id"], key, f"/app/collaborations/{cid}", campaign=col["title"], milestone=ms["title"])
     if completed:
@@ -426,11 +435,13 @@ async def calendar(user=Depends(get_current_user)):
 async def earnings(user=Depends(get_current_user)):
     agreements = await db.agreements.find({"creator_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(500)
     cols = {c["agreement_id"]: c for c in await db.collaborations.find({"creator_id": user["id"]}, NO_ID).to_list(500)}
+    payouts = await db.payouts.find({"creator_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(500)
+    account = await db.payout_accounts.find_one({"user_id": user["id"]}, NO_ID)
     totals = {}
     rows = []
     for a in agreements:
         c = cols.get(a["id"]) or {}
-        t = totals.setdefault(a["currency"], {"contracted": 0, "completed": 0, "active": 0})
+        t = totals.setdefault(a["currency"], {"contracted": 0, "completed": 0, "active": 0, "paid_out": 0, "pending_payout": 0})
         t["contracted"] += a["amount"]
         if c.get("status") == "completed":
             t["completed"] += a["amount"]
@@ -438,9 +449,14 @@ async def earnings(user=Depends(get_current_user)):
             t["active"] += a["amount"]
         rows.append({"agreement_id": a["id"], "collaboration_id": c.get("id"), "title": a["campaign_title"],
                      "amount": a["amount"], "currency": a["currency"], "commission_pct": a["commission_pct"],
-                     "status": c.get("status"), "payment_status": c.get("payment_status", "not_configured"),
+                     "status": c.get("status"), "payment_status": c.get("payment_status", "awaiting_funding"),
                      "created_at": a["created_at"]})
-    return {"totals": totals, "rows": rows, "payouts_enabled": False}
+    for p in payouts:
+        t = totals.setdefault(p["currency"], {"contracted": 0, "completed": 0, "active": 0, "paid_out": 0, "pending_payout": 0})
+        t["paid_out" if p["status"] in ("transferred", "paid_manual") else "pending_payout"] += p["amount"]
+    from payments import configured
+    return {"totals": totals, "rows": rows, "payouts": clean(payouts), "payout_account": clean(account) if account else None,
+            "payouts_enabled": configured()}
 
 
 async def build_analytics(user):

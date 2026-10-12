@@ -10,9 +10,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Outfit', 'system-ui', 'sans-serif'],
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
+        display: ['Sora', 'system-ui', 'sans-serif'],
+        sans: ['Manrope', 'system-ui', 'sans-serif'],
+        mono: ['"DM Mono"', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -20,8 +20,15 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
-        navy: { 950: '#070D1E', 900: '#0F172A', 800: '#1E293B' },
-        electric: { DEFAULT: '#2563EB', bright: '#3B82F6', glow: '#60A5FA', cyan: '#06B6D4' },
+        brand: 'rgb(var(--brand-rgb) / <alpha-value>)',
+        creator: 'rgb(var(--creator-rgb) / <alpha-value>)',
+        ray: 'rgb(var(--ray-rgb) / <alpha-value>)',
+        side: 'rgb(var(--side-rgb) / <alpha-value>)',
+        line: 'rgb(var(--line-rgb) / <alpha-value>)',
+        surface: 'rgb(var(--surface-rgb) / <alpha-value>)',
+        bg2: 'rgb(var(--bg2-rgb) / <alpha-value>)',
+        ink: 'var(--ray-ink)',
+        'ray-ink': 'var(--ray-ink)',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

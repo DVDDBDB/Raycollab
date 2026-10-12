@@ -30,7 +30,8 @@ DEFAULT_SETTINGS = {
     "circumvention_warning_text": "For your protection, contact details and external payment requests are hidden until an agreement is formed on RayCollab.",
     "nca_text": NCA_TEXT, "nca_version": 1, "campaign_moderation_required": False,
     "verification_required_checks": {"creator": ["identity", "social"], "brand": ["identity", "business"], "agency": ["business"]},
-    "default_commission_pct": 10.0, "disabled_countries": [], "support_faq": FAQ, "default_currency": "USD",
+    "default_commission_pct": 10.0, "disabled_countries": [], "support_faq": FAQ, "default_currency": "INR",
+    "invoice_tax_note": "Platform commission is inclusive of applicable taxes where required.",
     "compliance_rules": [
         {"country_code": "IN", "disclosure_text": "Use a clear disclosure such as #ad, #sponsored or 'Paid partnership' (ASCI guidelines).", "notes": "[Review with counsel]"},
         {"country_code": "US", "disclosure_text": "Clear and conspicuous disclosure such as #ad or 'Paid partnership' (FTC Endorsement Guides).", "notes": "[Review with counsel]"},
@@ -59,6 +60,21 @@ TEMPLATES = [
     ("flag_warning", "Platform policy warning", "An administrator confirmed a {type} policy issue on your account."),
     ("agency_request", "{agency} wants to manage your account", "Review and accept in Settings."),
     ("support_reply", "Support replied: {subject}", ""),
+    ("payment_secured", "Payment secured: {campaign}", "The brand has funded the collaboration. Payouts release as milestones are approved."),
+    ("payout_released", "Payout {status}: {amount}", "For {campaign}. Track it under Earnings."),
+    ("contact_received", "Thanks, we received your message", "We reply within one working day."),
+]
+
+PACKAGES = [
+    ("Spotlight 7", "Seven days of sponsored placement in discovery for one proposal.", 999, 7, 1, ["discovery"]),
+    ("Boost 30", "Thirty days of sponsored placement in discovery and the homepage.", 2999, 30, 2, ["discovery", "homepage"]),
+    ("City Takeover 30", "Top sponsored slot for your city and category for thirty days.", 6999, 30, 3, ["discovery", "homepage", "city"]),
+]
+PLANS = [
+    ("Featured Creator — Monthly", "featured", 1499, "monthly", ["Featured badge on your profile", "Homepage featured carousel", "Priority in discovery for your city", "Monthly performance summary"]),
+    ("Featured Creator — Quarterly", "featured", 3999, "quarterly", ["Everything in Monthly", "Save 11% versus monthly", "Quarterly media kit refresh"]),
+    ("Featured Creator — Annual", "featured", 12999, "annual", ["Everything in Quarterly", "Save 28% versus monthly", "Early access to new AI tools"]),
+    ("Agency Pro — Monthly", "agency", 4999, "monthly", ["Unlimited client and roster links", "Shared shortlists and campaign reports", "Priority support"]),
 ]
 
 BLOG = [
@@ -211,6 +227,23 @@ async def run_seed():
     await db.reviews.create_index([("collaboration_id", 1), ("reviewer_id", 1)], unique=True)
     if not await db.platform_settings.find_one({"id": "global"}):
         await insert("platform_settings", {**DEFAULT_SETTINGS, "updated_at": now_iso()})
+    elif not await db.seed_meta.find_one({"id": "inr_default_v1"}):
+        await db.platform_settings.update_one({"id": "global", "default_currency": "USD"}, {"$set": {"default_currency": "INR"}})
+        await db.platform_settings.update_one({"id": "global"}, {"$set": {"invoice_tax_note": DEFAULT_SETTINGS["invoice_tax_note"]}})
+        await insert("seed_meta", {"id": "inr_default_v1", "created_at": now_iso()})
+    if not await db.promotion_packages.count_documents({}):
+        for name, desc, price, days, prio, places_ in PACKAGES:
+            await insert("promotion_packages", {"id": new_id("pkg"), "name": name, "description": desc, "price": price, "currency": "INR",
+                                                "duration_days": days, "priority": prio, "placements": places_, "active": True, "version": 1, "created_at": now_iso()})
+    if not await db.subscription_plans.count_documents({}):
+        for name, kind, price, period, benefits in PLANS:
+            await insert("subscription_plans", {"id": new_id("pln"), "name": name, "kind": kind, "description": "", "price": price, "currency": "INR",
+                                                "period": period, "benefits": benefits, "countries": [], "active": True, "created_at": now_iso()})
+    if not await db.commission_rules.count_documents({}):
+        await insert("commission_rules", {"id": new_id("crl"), "name": "Repeat collaboration discount", "type": "repeat", "pct": 7.5, "fixed": 0,
+                                          "priority": 10, "country_code": None, "role": None, "user_id": None, "active": True, "created_at": now_iso()})
+    await db.payments.create_index("provider_order_id")
+    await db.payouts.create_index([("creator_id", 1), ("created_at", -1)])
     for f in default_feature_docs():
         await db.ai_features.update_one({"key": f["key"]}, {"$setOnInsert": f}, upsert=True)
     for key, title, body in TEMPLATES:

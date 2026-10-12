@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, errMsg, fmtDate, money, timeAgo } from "@/lib/api";
 import { AIButton, EmptyState, Field, Loader, PageHeader, StatusBadge, Tone, UserAvatar } from "@/components/common";
+import { PayButton } from "@/components/PayButton";
 
 export function CollaborationsList() {
   const [items, setItems] = useState(null);
@@ -132,6 +133,33 @@ function DisputeDialog({ col, open, onOpenChange, reload }) {
   );
 }
 
+function PaymentCard({ col, side, reload }) {
+  const pay = col.payment;
+  const a = col.agreement || {};
+  const share = col.amount * (1 - (a.commission_pct || 0) / 100);
+  return (
+    <div className="surface p-6 space-y-3" data-testid="payment-status-card">
+      <div className="flex items-center justify-between gap-2"><p className="font-display font-semibold flex items-center gap-2"><CreditCard className="h-4 w-4 text-slate-400" />Payment</p><StatusBadge status={col.payment_status} testid="collab-payment-status" /></div>
+      <div className="text-sm space-y-1">
+        <div className="flex justify-between"><span className="text-slate-400">Total</span><span className="font-mono">{money(col.amount, col.currency)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Creator receives</span><span className="font-mono">{money(share, col.currency)}</span></div>
+      </div>
+      {pay ? <p className="text-xs text-slate-400" data-testid="collab-payment-secured">Secured via Razorpay on {fmtDate(pay.confirmed_at)} · ref <span className="font-mono">{pay.provider_payment_id}</span></p>
+        : side === "brand" && col.status === "active" ? <>
+          <p className="text-xs text-slate-400">Fund the full amount now. Razorpay holds it and the creator's share is transferred as you approve each milestone.</p>
+          <PayButton orderUrl={`/payments/collaborations/${col.id}/order`} label={`Fund ${money(col.amount, col.currency)}`} onPaid={reload} testid="fund-collab-btn" size="sm" />
+        </> : col.payment_status === "awaiting_funding" ? <p className="text-xs text-slate-400">Waiting for the brand to fund this collaboration. Payouts release per approved milestone once funded.</p> : null}
+      {col.payouts?.length > 0 && (
+        <div className="pt-2 border-t border-white/5 space-y-1.5" data-testid="collab-payouts">
+          <p className="text-xs text-slate-500">Milestone payouts</p>
+          {col.payouts.map((p) => <div key={p.id} className="flex items-center justify-between gap-2 text-xs"><span className="text-slate-400 truncate">{p.milestone_title}</span><span className="flex items-center gap-2 font-mono shrink-0">{money(p.amount, p.currency)}<StatusBadge status={p.status} /></span></div>)}
+        </div>
+      )}
+      {pay && <Link to="/app/payments" className="text-xs text-blue-300 hover:underline inline-block" data-testid="collab-invoice-link">View invoice</Link>}
+    </div>
+  );
+}
+
 export function CollaborationDetail() {
   const { id } = useParams();
   const [col, setCol] = useState(null);
@@ -177,11 +205,7 @@ export function CollaborationDetail() {
             {a.deliverables?.length > 0 && <ul className="text-slate-300 pt-2 border-t border-white/5 space-y-0.5">{a.deliverables.map((d) => <li key={d}>• {d}</li>)}</ul>}
             <p className="text-[11px] text-slate-500 pt-2 border-t border-white/5">Agreement ID <span className="font-mono">{a.id}</span> · NCA accepted by both parties</p>
           </div>
-          <div className="surface p-6 space-y-2" data-testid="payment-status-card">
-            <p className="font-display font-semibold flex items-center gap-2"><CreditCard className="h-4 w-4 text-slate-400" />Payment</p>
-            <StatusBadge status={col.payment_status} />
-            <p className="text-xs text-slate-400">Provider-managed payments and milestone payouts are not enabled yet (Phase 2). No money moves through RayCollab today.</p>
-          </div>
+          <PaymentCard col={col} side={side} reload={load} />
           {col.disputes?.length > 0 && <div className="surface p-6 space-y-2"><p className="font-display font-semibold">Disputes</p>{col.disputes.map((d) => <div key={d.id} className="text-sm"><StatusBadge status={d.status} /> <span className="capitalize">{d.reason.replace("_", " ")}</span>{d.resolution && <p className="text-xs text-slate-400 mt-1">{d.resolution}</p>}</div>)}</div>}
         </div>
       </div>

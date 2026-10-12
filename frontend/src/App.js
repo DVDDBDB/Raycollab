@@ -3,10 +3,10 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { PrefsProvider } from "@/context/PrefsContext";
 import { FullLoader } from "@/components/common";
 import PublicLayout from "@/components/layout/PublicLayout";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import Phase2Page from "@/components/Phase2Page";
 import Home from "@/pages/public/Home";
 import { HowItWorks, Pricing, FeaturedCreators } from "@/pages/public/Info";
 import Help from "@/pages/public/Help";
@@ -36,9 +36,15 @@ import Settings from "@/pages/app/Settings";
 import Verification from "@/pages/app/Verification";
 import Shortlists from "@/pages/app/Shortlists";
 import Agency from "@/pages/app/Agency";
+import Payments from "@/pages/app/Payments";
+import Promotions from "@/pages/app/Promotions";
+import Featured from "@/pages/app/Featured";
+import AIStudio from "@/pages/app/AIStudio";
 import { AdminDashboard, AdminUsers } from "@/pages/admin/AdminCore";
 import { AdminVerification, AdminCampaigns, AdminReviews, AdminDisputes, AdminInvestigations } from "@/pages/admin/AdminTrust";
 import { AdminAI, AdminLocations, AdminNotifications, AdminSupport, AdminAudit, AdminSettings, AdminBlog } from "@/pages/admin/AdminSystem";
+import { AdminPayments, AdminPayouts, AdminRevenue } from "@/pages/admin/AdminMoney";
+import { AdminPromotions, AdminPlans, AdminFeatured, AdminCommission } from "@/pages/admin/AdminCatalog";
 
 function Protected({ children, roles, allowUnonboarded }) {
   const { user } = useAuth();
@@ -110,9 +116,10 @@ function AppRouter() {
         <Route path="settings" element={<Settings />} />
         <Route path="verification" element={<Verification />} />
         <Route path="agency" element={only(["agency"], <Agency />)} />
-        <Route path="promotions" element={<Phase2Page k="promotions" />} />
-        <Route path="featured" element={<Phase2Page k="featured" />} />
-        <Route path="payments" element={<Phase2Page k="payments" />} />
+        <Route path="ai-studio" element={<AIStudio />} />
+        <Route path="promotions" element={only(["creator"], <Promotions />)} />
+        <Route path="featured" element={only(["creator", "agency"], <Featured />)} />
+        <Route path="payments" element={<Payments />} />
       </Route>
 
       <Route path="/admin" element={<Protected roles={["admin"]}><DashboardLayout /></Protected>}>
@@ -133,13 +140,13 @@ function AppRouter() {
         <Route path="audit" element={<AdminAudit />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="blog" element={<AdminBlog />} />
-        <Route path="promotions" element={<Phase2Page k="admin_promotions" />} />
-        <Route path="featured" element={<Phase2Page k="admin_featured" />} />
-        <Route path="plans" element={<Phase2Page k="admin_plans" />} />
-        <Route path="commission" element={<Phase2Page k="admin_commission" />} />
-        <Route path="payments" element={<Phase2Page k="admin_payments" />} />
-        <Route path="payouts" element={<Phase2Page k="admin_payouts" />} />
-        <Route path="revenue" element={<Phase2Page k="admin_revenue" />} />
+        <Route path="promotions" element={<AdminPromotions />} />
+        <Route path="featured" element={<AdminFeatured />} />
+        <Route path="plans" element={<AdminPlans />} />
+        <Route path="commission" element={<AdminCommission />} />
+        <Route path="payments" element={<AdminPayments />} />
+        <Route path="payouts" element={<AdminPayouts />} />
+        <Route path="revenue" element={<AdminRevenue />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -151,10 +158,12 @@ export default function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
-          <TooltipProvider delayDuration={150}>
-            <AppRouter />
-            <Toaster position="top-right" theme="dark" richColors />
-          </TooltipProvider>
+          <PrefsProvider>
+            <TooltipProvider delayDuration={150}>
+              <AppRouter />
+              <Toaster position="top-right" theme="dark" richColors />
+            </TooltipProvider>
+          </PrefsProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>

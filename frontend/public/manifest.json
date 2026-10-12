@@ -1,0 +1,24 @@
+{
+  "name": "RayCollab — Connect. Create. Amplify.",
+  "short_name": "RayCollab",
+  "description": "AI-powered influencer marketing platform by Raycollab Media. Match brands with creators, agree the brief, approve content and pay in one app.",
+  "id": "/app",
+  "start_url": "/app?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0B11",
+  "theme_color": "#0A0B11",
+  "lang": "en-IN",
+  "categories": ["business", "productivity", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "AI Studio", "url": "/app/ai-studio", "description": "Smart Match, Brief Writer, Fair Rate Guide and more" },
+    { "name": "Chat", "url": "/app/chat", "description": "Your brand and creator conversations" },
+    { "name": "Discover", "url": "/app/discover/creators", "description": "Find your next match" }
+  ]
+}

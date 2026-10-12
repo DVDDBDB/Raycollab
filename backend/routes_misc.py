@@ -19,11 +19,46 @@ PLATFORMS = ["instagram", "youtube", "tiktok", "x", "linkedin", "facebook", "twi
 @router.get("/public/config")
 async def public_config():
     s = await get_settings()
+    from payments import configured, key_id
     return {"places_mode": places_mode(), "categories": CATEGORIES, "platforms": PLATFORMS,
             "nca_text": s.get("nca_text"), "nca_version": s.get("nca_version", 1),
             "circumvention_warning_text": s.get("circumvention_warning_text"),
-            "disabled_countries": s.get("disabled_countries", []), "default_currency": s.get("default_currency", "USD"),
-            "verification_required_checks": s.get("verification_required_checks", {})}
+            "disabled_countries": s.get("disabled_countries", []), "default_currency": s.get("default_currency", "INR"),
+            "verification_required_checks": s.get("verification_required_checks", {}),
+            "payments_enabled": configured(), "razorpay_key_id": key_id() or None}
+
+
+class ContactIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    phone: Optional[str] = Field(default=None, max_length=30)
+    role: Literal["brand", "creator", "agency", "other"] = "brand"
+    topic: str = Field(default="Something else", max_length=80)
+    message: str = Field(min_length=10, max_length=4000)
+
+
+@router.post("/contact")
+async def contact(body: ContactIn, request: Request, user=Depends(get_optional_user)):
+    rate_limit(f"contact:{client_ip(request)}", 6, 3600)
+    doc = {"id": new_id("tkt"), "user_id": (user or {}).get("id"), "email": body.email, "subject": f"[Contact · {body.role}] {body.topic}",
+           "message": f"{body.name} ({body.role}){' · ' + body.phone if body.phone else ''}\n\n{body.message.strip()}",
+           "transcript": [], "status": "open", "kind": "contact", "replies": [], "created_at": now_iso()}
+    await insert("support_tickets", doc)
+    if user:
+        await notify(user["id"], "contact_received", "/help")
+    return {"ok": True, "ticket_id": doc["id"], "message": f"Thank you, {body.name}. Your {body.role} enquiry about \"{body.topic}\" has been received. We reply to {body.email} within one working day."}
+
+
+class PreferencesIn(BaseModel):
+    theme: Optional[Literal["dark", "light"]] = None
+    side: Optional[Literal["brand", "creator"]] = None
+
+
+@router.patch("/me/preferences")
+async def set_preferences(body: PreferencesIn, user=Depends(get_current_user)):
+    prefs = {**(user.get("preferences") or {}), **{k: v for k, v in body.model_dump().items() if v is not None}}
+    await db.users.update_one({"id": user["id"]}, {"$set": {"preferences": prefs}})
+    return prefs
 
 
 @router.get("/notifications")

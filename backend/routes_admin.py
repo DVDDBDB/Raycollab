@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Optional, List, Literal
 from datetime import timedelta
@@ -228,6 +229,26 @@ async def resolve_dispute(did: str, body: DisputeResolveIn, request: Request, ad
             await notify(uid, "dispute_resolved", f"/app/collaborations/{d['collaboration_id']}", campaign=d["collaboration_title"])
     await audit(admin, f"dispute.{body.status}", "dispute", did, body.model_dump(), request)
     return {"ok": True}
+
+
+@router.post("/disputes/{did}/ai-summary")
+async def dispute_ai_summary(did: str, admin=Depends(admin_only)):
+    d = await db.disputes.find_one({"id": did}, NO_ID)
+    if not d:
+        raise HTTPException(404, "Dispute not found")
+    col = await db.collaborations.find_one({"id": d["collaboration_id"]}, NO_ID) or {}
+    msgs = []
+    if col.get("conversation_id"):
+        msgs = await db.messages.find({"conversation_id": col["conversation_id"]}, NO_ID).sort("created_at", -1).to_list(40)
+    facts = {"dispute": {k: d.get(k) for k in ("reason", "description", "opened_by_side", "created_at", "status")},
+             "collaboration": {k: col.get(k) for k in ("title", "amount", "currency", "deadline", "deliverables", "payment_status", "created_at")},
+             "milestones": [{k: m.get(k) for k in ("title", "status", "due_date", "approved_at")} for m in col.get("milestones", [])],
+             "submissions": [{k: s.get(k) for k in ("milestone_title", "status", "feedback", "created_at")} for s in col.get("submissions", [])],
+             "recent_chat": [{"side": "brand" if m["sender_id"] == col.get("brand_id") else "creator", "text": m["text"][:300], "at": m["created_at"]} for m in reversed(msgs)]}
+    from ai import ai_text
+    text = await ai_text("dispute_summary", admin, f"Dispute facts:\n{json.dumps(facts, default=str)}\n\nWrite the neutral summary in markdown.")
+    await db.disputes.update_one({"id": did}, {"$set": {"ai_summary": {"text": text, "generated_at": now_iso()}}})
+    return {"text": text}
 
 
 @router.get("/flags")

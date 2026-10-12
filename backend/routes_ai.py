@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from core import (db, new_id, now, now_iso, insert, clean, get_current_user, get_optional_user, get_settings,
                   rate_limit, client_ip, user_stats, notify, NO_ID, USER_SAFE, logger)
+from typing import Literal
 from ai import ai_text, ai_json, prepare, stream
 from matching import score, user_ctx, campaign_ctx
 from routes_deals import load_collab, build_analytics
@@ -425,3 +426,232 @@ async def risk_scan_user(target, actor):
                                "target_id": target["id"], "detected": result.get("signals", []), "severity": result["risk_level"],
                                "excerpt": result.get("recommendation", "")[:400], "status": "open", "created_at": now_iso()})
     return result
+
+
+# ---------------- extended AI studio features ----------------
+TIERS = {"nano": (6000, 8.0), "micro": (45000, 5.0), "macro": (300000, 3.0), "mega": (1500000, 2.0)}
+
+
+def tier_of(followers):
+    f = followers or 0
+    return "nano" if f < 10_000 else "micro" if f < 100_000 else "macro" if f < 1_000_000 else "mega"
+
+
+class AudienceIn(BaseModel):
+    creator_id: str
+
+
+@router.post("/audience-check")
+async def audience_check(body: AudienceIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 30, 60)
+    target = await db.users.find_one({"id": body.creator_id, "role": "creator"}, USER_SAFE)
+    if not target:
+        raise HTTPException(404, "Creator not found")
+    cached = (target.get("profile") or {}).get("audience_quality")
+    if cached and cached.get("checked_at", "") > (now() - timedelta(days=7)).isoformat():
+        return {**cached, "cached": True}
+    stats = await user_stats(target["id"])
+    facts = {**_facts(target), "account_created": target.get("created_at"), "platform_stats": stats,
+             "audience_locations_self_reported": (target.get("profile") or {}).get("audience_locations"),
+             "total_followers": (target.get("profile") or {}).get("total_followers"), "tier": tier_of((target.get("profile") or {}).get("total_followers"))}
+    data = await ai_json("audience_check", user, f"Creator facts:\n{json.dumps(facts, default=str)}\n\nProduce an audience quality report.",
+                         '{"score": 0-100, "verdict": "Safe to shortlist|Review before booking|High risk|Not enough data", "why": "<=160 chars", '
+                         '"rows": [{"label": "Engagement vs tier", "value": 0-100, "note": ""}, {"label": "Profile completeness", "value": 0-100, "note": ""}, '
+                         '{"label": "Verification & track record", "value": 0-100, "note": ""}, {"label": "Audience location clarity", "value": 0-100, "note": ""}], '
+                         '"unverified": ["list of self-reported items"]}')
+    data["checked_at"] = now_iso()
+    data["scope_note"] = "Based on profile data on RayCollab. Follower and engagement figures are self-reported unless verified."
+    await db.users.update_one({"id": target["id"]}, {"$set": {"profile.audience_quality": data}})
+    return data
+
+
+class IdeasIn(BaseModel):
+    niche: str = Field(default="", max_length=80)
+    format: str = Field(default="reel", max_length=40)
+    campaign_id: Optional[str] = None
+    notes: str = Field(default="", max_length=800)
+
+
+@router.post("/content-ideas")
+async def content_ideas(body: IdeasIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 30, 60)
+    camp = await db.campaigns.find_one({"id": body.campaign_id}, NO_ID) if body.campaign_id else None
+    prompt = (f"Niche: {body.niche or 'from profile'}\nFormat: {body.format}\nRequester: {json.dumps(_facts(user), default=str)}\n"
+              f"Campaign: {json.dumps(_campaign_facts(camp), default=str) if camp else 'none'}\nNotes: {body.notes or 'none'}\n\nGive 5 content hooks.")
+    return await ai_json("content_ideas", user, prompt,
+                         '{"ideas": [{"hook": "<=90 chars", "why": "<=120 chars", "shots": ["3 short shot ideas"]}], "format_tip": "<=160 chars", "disclosure_tip": "<=120 chars"}')
+
+
+class ForecastIn(BaseModel):
+    campaign_id: Optional[str] = None
+    creators: int = Field(default=5, ge=1, le=50)
+    tier: Literal["nano", "micro", "macro", "mega"] = "micro"
+    goal: str = Field(default="awareness", max_length=40)
+    budget: Optional[float] = None
+    currency: str = Field(default="INR", max_length=3)
+
+
+@router.post("/forecast")
+async def campaign_forecast(body: ForecastIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 20, 60)
+    camp = await db.campaigns.find_one({"id": body.campaign_id}, NO_ID) if body.campaign_id else None
+    f, er = TIERS[body.tier]
+    base = {"creators": body.creators, "tier": body.tier, "benchmark_followers": f, "benchmark_engagement_pct": er,
+            "reach_low": int(body.creators * f * 0.25), "reach_high": int(body.creators * f * 0.45), "engagements": int(body.creators * f * er / 100)}
+    similar = [a["amount"] async for a in db.agreements.find({"currency": body.currency.upper()}, NO_ID).sort("created_at", -1).limit(100)]
+    prompt = (f"Inputs: {json.dumps(base)}\nGoal: {body.goal}\nBudget: {body.budget} {body.currency}\n"
+              f"Campaign: {json.dumps(_campaign_facts(camp), default=str) if camp else 'none'}\n"
+              f"Platform agreement amounts in {body.currency} (genuine, anonymised): {sorted(similar)[:40] or 'none yet'}\n\nForecast this campaign.")
+    data = await ai_json("campaign_forecast", user, prompt,
+                         '{"reach": {"low": 0, "high": 0}, "engagements": {"low": 0, "high": 0}, "fees": {"low": 0, "high": 0, "currency": "ISO"}, '
+                         '"expected_results": "<=160 chars tied to the goal", "assumptions": ["..."], "risks": ["..."], "recommendation": "<=200 chars"}')
+    data["benchmarks"] = base
+    data["disclaimer"] = "Illustrative estimate from tier benchmarks and genuine platform agreements. Not a guarantee."
+    return data
+
+
+@router.post("/media-kit")
+async def media_kit(user=Depends(get_current_user)):
+    if user.get("role") != "creator":
+        raise HTTPException(403, "Media kits are for creators")
+    rate_limit(f"ai:{user['id']}", 10, 60)
+    stats = await user_stats(user["id"])
+    reviews = await db.reviews.find({"reviewee_id": user["id"], "status": "published"}, NO_ID).sort("created_at", -1).to_list(10)
+    facts = {**_facts(user), "stats": stats, "portfolio": (user.get("profile") or {}).get("portfolio", [])[:8],
+             "recent_reviews": [{"rating": r["rating"], "text": r["text"][:200]} for r in reviews]}
+    data = await ai_json("media_kit", user, f"Creator facts:\n{json.dumps(facts, default=str)}\n\nWrite the media kit.",
+                         '{"positioning": "<=220 chars", "audience": "<=220 chars", "formats": ["..."], "collaboration_types": ["Paid post|Barter|Affiliate|UGC for ads|Event visit|Ambassador"], '
+                         '"highlights": ["3-5 bullet achievements using only facts"], "rate_card_note": "<=160 chars", "cta": "<=120 chars"}')
+    data["generated_at"] = now_iso()
+    await db.users.update_one({"id": user["id"]}, {"$set": {"profile.media_kit": data}})
+    return data
+
+
+class NegIn(BaseModel):
+    negotiation_id: str
+
+
+@router.post("/negotiation-coach")
+async def negotiation_coach(body: NegIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 20, 60)
+    from routes_deals import load_neg
+    neg, side = await load_neg(body.negotiation_id, user)
+    if not side:
+        raise HTTPException(403, "Only negotiation parties can use the coach")
+    camp = await db.campaigns.find_one({"id": neg["campaign_id"]}, NO_ID)
+    creator = await db.users.find_one({"id": neg["creator_id"]}, USER_SAFE)
+    facts = {"my_side": side, "offers": [{k: o.get(k) for k in ("by_side", "amount", "currency", "deliverables", "deadline", "milestones", "notes", "status")} for o in neg["offers"]],
+             "campaign": _campaign_facts(camp) if camp else None, "creator": _facts(creator) if creator else None,
+             "creator_track_record": await user_stats(neg["creator_id"])}
+    return await ai_json("negotiation_coach", user, f"Negotiation facts:\n{json.dumps(facts, default=str)}\n\nCoach the {side}.",
+                         '{"read": "<=200 chars on where things stand", "suggested_counter": {"amount": 0, "currency": "ISO", "rationale": "<=200 chars"}, '
+                         '"protect": ["2-3 things not to concede"], "concede": ["1-3 things that are fine to give"], "message_draft": "<=400 chars polite message to the other side", '
+                         '"caution": "<=160 chars"}')
+
+
+class CollabIn(BaseModel):
+    collaboration_id: str
+
+
+@router.post("/agreement-summary")
+async def agreement_summary(body: CollabIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 20, 60)
+    col, side = await load_collab(body.collaboration_id, user)
+    agreement = await db.agreements.find_one({"id": col["agreement_id"]}, NO_ID) or {}
+    camp = await db.campaigns.find_one({"id": col["campaign_id"]}, NO_ID)
+    facts = {"agreement": {k: agreement.get(k) for k in ("amount", "currency", "deliverables", "milestones", "deadline", "notes", "commission_pct", "created_at")},
+             "campaign_brief": (camp or {}).get("brief"), "payment_status": col.get("payment_status"), "milestone_status": [{"title": m["title"], "status": m["status"]} for m in col["milestones"]]}
+    text = await ai_text("agreement_summary", user, f"Agreement facts:\n{json.dumps(facts, default=str)}\n\nExplain this agreement for the {side or 'viewer'} in markdown with short headers.")
+    return {"text": text}
+
+
+class CaptionIn(BaseModel):
+    collaboration_id: Optional[str] = None
+    campaign_id: Optional[str] = None
+    platform: str = Field(default="instagram", max_length=30)
+    notes: str = Field(default="", max_length=800)
+    language: str = Field(default="English", max_length=40)
+
+
+@router.post("/caption")
+async def caption_writer(body: CaptionIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 40, 60)
+    cid = body.campaign_id
+    brand = None
+    if body.collaboration_id:
+        col, _ = await load_collab(body.collaboration_id, user)
+        cid = col["campaign_id"]
+        brand = await db.users.find_one({"id": col["brand_id"]}, USER_SAFE)
+    camp = await db.campaigns.find_one({"id": cid}, NO_ID) if cid else None
+    settings = await get_settings()
+    cc = ((brand or user).get("location") or {}).get("country_code")
+    rule = next((r for r in settings.get("compliance_rules", []) if r.get("country_code") == cc), None)
+    prompt = (f"Platform: {body.platform}\nLanguage: {body.language}\nCreator: {json.dumps(_facts(user), default=str)}\n"
+              f"Campaign: {json.dumps(_campaign_facts(camp), default=str) if camp else 'general'}\nBrand: {(brand or {}).get('name')}\n"
+              f"Disclosure rule: {rule or 'use #ad / Paid partnership'}\nNotes: {body.notes or 'none'}\n\nWrite 2 caption options.")
+    return await ai_json("caption_writer", user, prompt,
+                         '{"options": [{"caption": "<=600 chars, includes disclosure", "hashtags": ["8-12 tags"], "hook_line": "<=80 chars"}], "disclosure_used": "", "tips": ["2 short tips"]}')
+
+
+class SmartSearchIn(BaseModel):
+    query: str = Field(min_length=3, max_length=300)
+    kind: Literal["creators", "brands", "campaigns"] = "creators"
+
+
+@router.post("/smart-search")
+async def smart_search(body: SmartSearchIn, user=Depends(get_current_user)):
+    rate_limit(f"ai:{user['id']}", 60, 60)
+    from routes_misc import CATEGORIES, PLATFORMS
+    data = await ai_json("smart_search", user,
+                         f"Search ({body.kind}): \"{body.query}\"\nAllowed categories: {CATEGORIES}\nAllowed platforms: {PLATFORMS}\n"
+                         "Allowed scopes: smart, city, radius, state, country, worldwide, remote.",
+                         '{"q": "free text keywords or empty", "category": "one allowed category or null", "platform": "one allowed platform or null", '
+                         '"city": "city name or null", "country_code": "ISO2 or null", "scope": "smart|city|radius|state|country|worldwide|remote", "radius_km": null, '
+                         '"max_rate": null, "min_followers": null, "verified": false, "explanation": "<=120 chars"}')
+    return data
+
+
+@router.get("/review-summary/{uid}")
+async def review_summary(uid: str, user=Depends(get_optional_user)):
+    target = await db.users.find_one({"id": uid}, USER_SAFE)
+    if not target:
+        raise HTTPException(404, "User not found")
+    reviews = await db.reviews.find({"reviewee_id": uid, "status": "published"}, NO_ID).sort("created_at", -1).to_list(30)
+    if len(reviews) < 2:
+        return {"text": None, "count": len(reviews)}
+    cached = target.get("review_summary")
+    if cached and cached.get("count") == len(reviews):
+        return cached
+    text = await ai_text("review_summary", user, f"Reviews:\n{json.dumps([{'rating': r['rating'], 'text': r['text'][:300]} for r in reviews])}\n\nSummarise.")
+    out = {"text": text, "count": len(reviews), "generated_at": now_iso()}
+    await db.users.update_one({"id": uid}, {"$set": {"review_summary": out}})
+    return out
+
+
+class StudioIn(BaseModel):
+    inputs: dict = {}
+
+
+STUDIO = {
+    "match": ('{"results": [{"name": "", "score": 0-100, "reasons": ["3 short reasons"], "caution": "<=100 chars"}], "insight": "<=160 chars"}',
+              "Smart Match: rank the candidate creators for this brand brief and explain each score."),
+    "brief": ('{"title": "", "objective": "", "deliverables": [""], "key_message": "", "tone": "", "dos": ["3"], "donts": ["3"], "measurement": "", "usage_rights": "", "disclosure": "", "timeline": ""}',
+              "Brief Writer: write a complete, editable influencer brief."),
+    "rate": ('{"range": {"low": 0, "high": 0, "currency": "INR"}, "tier": "Nano|Micro|Macro|Mega", "engagement_read": "Above average|Average|Below average", "factors": ["3-4 factors"], "note": "<=160 chars"}',
+             "Fair Rate Guide: suggest a fair fee range per deliverable in INR."),
+    "audience": ('{"score": 0-100, "verdict": "", "why": "<=160 chars", "rows": [{"label": "", "value": 0-100, "note": ""}], "advice": "<=160 chars"}',
+                 "Audience Check: assess the described profile for audience quality signals."),
+    "ideas": ('{"ideas": [{"hook": "<=90 chars", "why": "<=100 chars"}], "format_tip": "<=160 chars"}', "Content Ideas: give 5 specific hooks."),
+    "forecast": ('{"reach": {"low": 0, "high": 0}, "engagements": {"low": 0, "high": 0}, "fees": {"low": 0, "high": 0, "currency": "INR"}, "assumptions": ["3"], "recommendation": "<=160 chars"}',
+                 "Campaign Forecast: estimate reach, engagements and fees."),
+}
+
+
+@router.post("/studio/{tool}")
+async def studio(tool: str, body: StudioIn, request: Request, user=Depends(get_optional_user)):
+    if tool not in STUDIO:
+        raise HTTPException(404, "Unknown tool")
+    rate_limit(f"studio:{client_ip(request)}", 12, 3600)
+    schema, task = STUDIO[tool]
+    inputs = {k: (str(v)[:400] if not isinstance(v, (list, dict)) else json.dumps(v, default=str)[:3000]) for k, v in body.inputs.items()}
+    return await ai_json("studio_public", user, f"{task}\nInputs: {json.dumps(inputs)}", schema)

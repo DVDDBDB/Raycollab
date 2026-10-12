@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeCheck, FlaskConical, Loader2, Plus, Sparkles, Star, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -6,16 +6,40 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export function Logo({ to = "/" }) {
+export function Mark({ className = "h-10 w-11", animate = false }) {
+  const id = useId().replace(/:/g, "");
   return (
-    <Link to={to} className="flex items-center gap-2.5 group" data-testid="logo-link">
-      <span className="relative h-8 w-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#06B6D4] grid place-items-center shadow-[0_0_24px_-6px_rgba(37,99,235,0.9)]">
-        <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 h-[18px] w-[18px] text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M5 19 L12 5 L19 19" />
-          <path d="M8.5 13 H15.5" />
-        </svg>
+    <svg viewBox="0 0 110 96" className={`${className} overflow-visible shrink-0 ${animate ? "logo-anim" : ""}`} aria-hidden="true">
+      <defs>
+        <linearGradient id={`g${id}`} x1="0" x2="1"><stop offset="0" stopColor="var(--ray)" /><stop offset="1" stopColor="var(--beam)" /></linearGradient>
+        <filter id={`f${id}`} x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="5" /></filter>
+      </defs>
+      <g className="k-beamg">
+        <path className="k-glow" filter={`url(#f${id})`} d="M58 42.5L92 33A15 15 0 0 1 92 63L58 53.5Z" />
+        <path fill={`url(#g${id})`} d="M58 42.5L92 33A15 15 0 0 1 92 63L58 53.5Z" />
+      </g>
+      <path className="k-a" d="M10 12L38 40" />
+      <path className="k-b" d="M10 84L38 56" />
+      <g className="k-node"><circle className="k-nb" cx="46" cy="48" r="17" /><path className="k-na" d="M29 48A17 17 0 0 1 63 48A8.5 8.5 0 0 1 46 48A8.5 8.5 0 0 0 29 48Z" /></g>
+    </svg>
+  );
+}
+
+export const Tagline = ({ className = "" }) => (
+  <span className={`tag-words font-sans font-extrabold uppercase tracking-[0.16em] ${className}`} aria-label="Connect. Create. Amplify.">
+    <span>Connect.</span> <span>Create.</span> <span>Amplify.</span>
+  </span>
+);
+
+export function Logo({ to = "/", size = "md", tagline = true, animate = false }) {
+  const big = size === "lg";
+  return (
+    <Link to={to} className="logo-link flex items-center gap-2.5 min-w-0" data-testid="logo-link" aria-label="RayCollab. Connect. Create. Amplify.">
+      <Mark className={big ? "h-16 w-[76px]" : "h-9 w-10 sm:h-11 sm:w-[50px]"} animate={animate} />
+      <span className="flex flex-col leading-none min-w-0">
+        <b className={`font-display font-extrabold tracking-[-0.04em] whitespace-nowrap ${big ? "text-4xl" : "text-xl sm:text-[1.7rem]"}`}>Ray<i className="not-italic wm-grad">Collab</i></b>
+        {tagline && <Tagline className={big ? "text-[0.76rem] mt-1.5" : "text-[0.5rem] sm:text-[0.6rem] mt-1"} />}
       </span>
-      <span className="font-display text-lg font-bold tracking-tight">Ray<span className="text-electric">Collab</span></span>
     </Link>
   );
 }
@@ -57,18 +81,21 @@ export function EmptyState({ icon: Icon = Sparkles, title, text, action, testid 
 }
 
 const TONES = {
-  emerald: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-  amber: "bg-amber-500/10 text-amber-300 border-amber-500/30",
-  red: "bg-red-500/10 text-red-300 border-red-500/30",
-  blue: "bg-blue-500/10 text-blue-300 border-blue-500/30",
-  cyan: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
-  slate: "bg-slate-500/10 text-slate-300 border-slate-500/30",
+  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/30",
+  amber: "bg-ray/10 text-ray-text border-ray/40",
+  red: "bg-creator/10 text-creator border-creator/40",
+  blue: "bg-brand/10 text-brand border-brand/40",
+  cyan: "bg-ray/15 text-ray-text border-ray/50",
+  slate: "bg-bg2 text-muted-foreground border-line",
 };
 const STATUS_TONE = {
   active: "emerald", accepted: "emerald", agreed: "emerald", completed: "emerald", approved: "emerald", published: "emerald",
   resolved: "emerald", released: "emerald", overturned: "emerald", upheld: "emerald", actioned: "emerald", delivered: "slate",
   pending: "amber", pending_review: "amber", paused: "amber", revision_requested: "amber", pending_moderation: "amber",
-  under_review: "amber", masked: "amber", escalated: "amber", open: "blue", submitted: "blue", draft: "slate", closed: "slate",
+  under_review: "amber", masked: "amber", escalated: "amber", awaiting_funding: "amber", pending_account: "amber", pending_payment: "amber",
+  secured: "emerald", settled: "emerald", transferred: "emerald", paid_manual: "emerald", paid: "emerald", created: "blue",
+  refunded: "slate", expired: "slate", not_set: "slate", failed: "red",
+  open: "blue", submitted: "blue", draft: "slate", closed: "slate",
   withdrawn: "slate", superseded: "slate", hidden: "slate", dismissed: "slate", not_configured: "slate", rejected: "red",
   declined: "red", cancelled: "red", disputed: "red", held: "red", confirmed: "red", suspended: "red", high: "red", medium: "amber", low: "slate",
 };
@@ -97,12 +124,12 @@ export const DemoBadge = () => (
 export function MatchScore({ match, testid = "match-score" }) {
   if (!match) return null;
   const s = match.score;
-  const color = s >= 60 ? "text-emerald-300 border-emerald-500/40" : s >= 35 ? "text-blue-300 border-blue-500/40" : "text-slate-300 border-white/15";
+  const color = s >= 60 ? "score-pill" : s >= 35 ? "text-brand border border-brand/40" : "text-muted-foreground border border-line";
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-mono ${color}`} data-testid={testid}>
-          <Sparkles className="h-3 w-3" />{s}% match
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono ${color}`} data-testid={testid}>
+          <Sparkles className="h-3 w-3" />{s}% <span className="text-[9px] tracking-widest">FIT</span>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">
@@ -131,7 +158,8 @@ const SIZES = { sm: "h-8 w-8 text-xs", md: "h-11 w-11 text-sm", lg: "h-16 w-16 t
 export function UserAvatar({ user, size = "md" }) {
   const initials = (user?.name || "?").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   if (user?.picture) return <img src={user.picture} alt={user.name} className={`${SIZES[size]} rounded-full object-cover ring-1 ring-white/10`} />;
-  return <span className={`${SIZES[size]} rounded-full grid place-items-center font-semibold bg-gradient-to-br from-blue-600 to-cyan-500 text-white`}>{initials}</span>;
+  const tone = user?.role === "creator" ? "bg-creator text-ink" : user?.role === "agency" ? "bg-ray text-ink" : "bg-brand text-ink";
+  return <span className={`${SIZES[size]} ${user?.role === "creator" ? "rounded-full" : "rounded-xl"} grid place-items-center font-bold ${tone}`}>{initials}</span>;
 }
 
 export function Stars({ value, count }) {
@@ -196,7 +224,7 @@ export function ListInput({ value = [], onChange, placeholder = "Add item", test
 export function AIButton({ children, loading, ...props }) {
   return (
     <Button type="button" variant="outline" disabled={loading} {...props}
-      className={`rounded-full border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/10 hover:text-cyan-100 ${props.className || ""}`}>
+      className={`rounded-full border-ray/50 text-ray-text hover:bg-ray/10 bg-transparent ${props.className || ""}`}>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
       {children}
     </Button>
