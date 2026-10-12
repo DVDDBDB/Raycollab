@@ -72,7 +72,7 @@ async def resolve_commission(brand, creator):
         t = r.get("type")
         if (t == "user" and r.get("user_id") in (brand["id"], creator["id"])) or \
            (t == "repeat" and repeat > 0) or \
-           (t == "country" and r.get("country_code", "").upper() == cc) or \
+           (t == "country" and (r.get("country_code") or "").upper() == cc) or \
            (t == "role" and r.get("role") in ("brand", "creator")) or t == "global":
             return {"pct": float(r.get("pct", 0)), "fixed": float(r.get("fixed") or 0),
                     "rule": {"type": t, "id": r["id"], "name": r.get("name"), "priority": r.get("priority", 0)}}

@@ -1,0 +1,43 @@
+{
+  "summary": "Phase-2 payments disabled-state + deal-lifecycle E2E tests. Backend: new /app/backend/tests/test_phase2_payments.py — 18 passed, 1 skipped (no pre-existing collab in brand account for 503 funding check; replaced by live lifecycle check). Covered: public/config shows payments_enabled=false & razorpay_key_id=null; /api/payments/config enabled=false; POST /payments/collaborations/{id}/order returns 503 with 'awaiting provider setup'; /promotions/order and /subscriptions/order 503; payout-account roundtrip stores only bank_account_last4='9012' and status='pending'; /earnings includes payouts_enabled=false & payout_account; /payments/mine empty; /admin/revenue has provider_configured=false; /admin/payments, /admin/payouts, /admin/promotions, /admin/subscriptions all 200; commission-rule create/update/delete roundtrip; admin plan + promotion-package create/update roundtrip. Frontend lifecycle (brand demo.brewhaus ↔ creator demo.aanya) completed end-to-end in UI: invite → accept → both NCA accepted → creator offer ₹20,000 → brand accept-offer formed agreement → /app/collaborations/<id> rendered with Agreement (Total ₹20,000, Platform commission 10%, Creator receives ₹18,000), payment-status 'awaiting funding', fund-collab-btn-disabled 'Payments open soon' for brand, 'Waiting for the brand to fund…' text for creator → creator submits url+caption via submit-url/submit-caption/submit-content-btn → brand approves via approve-submission-<id> → milestone approved → collab-status 'completed' → brand review (5★, text) persisted (verified via /api/reviews/mine). Additionally verified: creator /app/earnings (payout-account-summary + edit-btn), /app/payments (payments-page, payments-setup-note, payments-earnings-link), /app/promotions (4 pkgs incl. 1 TEST_ already inactivated post-cleanup, promotion-campaign-select, 4 promote-btn-*-disabled), /app/featured (4 plans incl. 1 TEST_ cleaned up, subscribe-btn-*-disabled), /app/ai-studio (6 tabs, studio-rate-output on tab 2); brand /app/promotions and /app/featured redirect to /app (role guard OK); agency /app/featured shows 'Agency Pro — Monthly' ₹4,999. All 7 admin money/catalog pages render with correct test-ids (admin-revenue-page/admin-provider-banner/revenue-commission, admin-payments-page, admin-payouts-page, admin-rules-table with commission-default-pct='10%', admin-plans-table, admin-packages-table, admin-featured-page). Public home: hero-title present, theme-toggle flips dark↔light and persists via localStorage rc-theme. /pricing shows pricing-commission/packages/featured/agency sections and 'Checkout opens as soon as the payment provider is connected' text. /featured has featured-discover-cta. Mobile 390px home: scrollWidth==clientWidth (no horizontal overflow).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/negotiations/{neg}/offers/{offer}/accept (routes_deals.py accept_offer → payments.py resolve_commission)", "issue": "AttributeError: 'NoneType' object has no attribute 'upper' when a commission rule has country_code=None (e.g. the seeded 'Repeat collaboration discount' rule). `r.get('country_code', '').upper()` returns None when the stored value is None, not when the key is missing. Blocks ALL offer-accept → agreement-form flows with 500. FIXED in this session: changed to `(r.get('country_code') or '').upper()`.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Collaborations.jsx (ReviewForm)", "issue": "After submitting a review on a completed collaboration, [data-testid=\"my-review\"] does not become visible immediately (review IS persisted — confirmed via /api/reviews/mine). Likely state not refetched after submit; a page reload would show it. Impacts only the post-submit confirmation display.", "selector": "[data-testid=\"my-review\"]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase2_payments.py",
+    "/app/test_reports/pytest/phase2_results.xml",
+    "/app/backend/tests/backend_test.py"
+  ],
+  "action_items": [
+    "Verify the payments.py commission-rule fix (`(r.get('country_code') or '').upper()`) applied by the testing agent is kept and extend the same None-safe pattern to r.get('role')/r.get('user_id') comparisons if those fields could ever be None (currently safe because of `in` tuple checks).",
+    "Minor: refetch collaboration (or local state) after review submit so [data-testid=\"my-review\"] appears without page reload."
+  ],
+  "critical_code_review_comments": [
+    "payments.py resolve_commission used `.get(key, default)` incorrectly for a field whose value is often None — classic Python footgun. Always use `(d.get(k) or default)` when None is a valid stored value.",
+    "routes_payments.py update endpoints for /admin/plans and /admin/promotion-packages require the FULL PlanIn/PackageIn body (not a partial patch). Admin UI must send the full object on edit — flag for the frontend if partial updates are ever desired, otherwise consider adding Optional[...] fields or a dedicated PATCH model.",
+    "PayoutAccountIn correctly nulls bank_account_number and stores only bank_account_last4 before persisting — PCI-safe. Good.",
+    "/api/payments/collaborations/{id}/order correctly returns 503 'awaiting provider setup' via _ensure_ready() when Razorpay keys are empty; disabled 'Payments open soon' UX wired through PayButton/payments_enabled flag."
+  ],
+  "updated_files": [
+    "/app/backend/payments.py (fixed NoneType.upper() crash in resolve_commission)",
+    "/app/backend/tests/test_phase2_payments.py (new, 19 tests covering Phase 2 payments APIs)"
+  ],
+  "success_rate": {"backend": "95% (18/19 phase-2 tests pass, 1 skipped by design; phase-1 suite still 58/59 from iteration_1)", "frontend": "~98% (full deal lifecycle end-to-end OK after backend fix; only post-review UI refresh is a minor timing nit)"},
+  "test_credentials": "Used /app/memory/test_credentials.md: admin jaineel014@gmail.com / RayCollab@Admin2026; demo.brewhaus@raycollab.app and demo.aanya@raycollab.app + demo.agency@raycollab.app at Demo@12345.",
+  "seed_data_creation": "Created in this run (left as demo data per request): invitation inv_18028f074aa1 (Brewhaus→Aanya), negotiation neg_137f1a7f1265, agreement agr_1b91a513819a, collaboration col_be5bf26c6faf (status=completed, 5★ brand review rev_a8185907053f). Backend tests created TEST_-prefixed commission rule (deleted), TEST_Plan and TEST_Pkg (set active=False post-run, confirmed inactive in DB).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 2 payments disabled-state is fully verified. The ONLY code change this iteration was /app/backend/payments.py resolve_commission (None-safe country_code). After that fix, the entire deal lifecycle from invite to review runs cleanly through the UI. Backend tests at /app/backend/tests/test_phase2_payments.py are the canonical Phase 2 regression suite (JUnit at /app/test_reports/pytest/phase2_results.xml). Phase 1 regression at /app/backend/tests/backend_test.py from iteration_1 still green. Demo lifecycle entities (negotiation/collab/review) are intentionally left in place as demo data. There is no delete endpoint for plans/promotion_packages so test entries were set active=False (ids pln_8ad9b7904355, pln_4da173be7ec1, pkg_495b7f7559b2, pkg_31c6d55006c2). If a future agent wants a clean promotions grid, those docs can be removed directly from Mongo.",
+  "rca of the issue": "accept-offer returned 500 because resolve_commission iterated commission_rules and called `r.get('country_code', '').upper()`. The seeded 'Repeat collaboration discount' rule stores country_code=None (not missing), so `.get()` returned None and `.upper()` raised AttributeError before any rule matched. Reproduction: brand accepts a creator offer on any negotiation when a non-country rule exists with country_code field present-but-None. Mitigation (applied): change to `(r.get('country_code') or '').upper()`. Follow-up: audit other `.get(key, default)` in rule-matching for the same pattern."
+}

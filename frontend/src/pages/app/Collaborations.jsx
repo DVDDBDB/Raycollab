@@ -102,10 +102,10 @@ function Submission({ col, s, side, reload }) {
   );
 }
 
-function ReviewBox({ col, reload }) {
+function ReviewBox({ col, onDone }) {
   const [rating, setRating] = useState(5);
   const [text, setText] = useState("");
-  const submit = async () => { try { await api.post(`/collaborations/${col.id}/review`, { rating, text }); toast.success("Review submitted"); reload(); } catch (e) { toast.error(errMsg(e)); } };
+  const submit = async () => { try { const { data } = await api.post(`/collaborations/${col.id}/review`, { rating, text }); toast.success("Review submitted"); onDone(data); } catch (e) { toast.error(errMsg(e)); } };
   if (col.my_review) return <div className="surface p-6" data-testid="my-review"><p className="font-display font-semibold">Your review</p><p className="mt-2 text-sm">{"★".repeat(col.my_review.rating)} · <StatusBadge status={col.my_review.status} /></p><p className="text-sm text-slate-400 mt-1">{col.my_review.text}</p></div>;
   return (
     <div className="surface p-6 space-y-3" data-testid="review-form">
@@ -193,7 +193,7 @@ export function CollaborationDetail() {
               </div>
             );
           })}
-          {col.status === "completed" && side && <ReviewBox col={col} reload={load} />}
+          {col.status === "completed" && side && <ReviewBox col={col} onDone={(r) => { setCol((c) => ({ ...c, my_review: r })); load(); }} />}
         </div>
         <div className="space-y-6">
           <div className="surface p-6 space-y-3 text-sm" data-testid="agreement-card">
